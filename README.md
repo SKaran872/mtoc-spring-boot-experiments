@@ -1,145 +1,86 @@
-# MTOC Benchmark Codebase — Phase 1
+# MTOC: Microservice Tiered Optimization Curve — Supporting Code and Data
 
-Supporting codebase for the paper evaluating the **Multi-Tier Optimization
-Continuum (MTOC)** across Tier 0 (Baseline JIT), Tier 1 (Shift-Left JVM:
-AppCDS + Spring AOT), Tier 2 (Static Native / GraalVM), and Tier 3
-(Profile-Guided Native / GraalVM PGO), plus the Kubernetes CPU Boost
-infrastructure layer (RQ2).
+This repository contains the supporting code, measurement scripts, and raw experimental data for the paper:
 
-## Repo layout
+> **MTOC: A Tiered Optimization Framework for Mitigating Microservice Cold Starts Under CPU Throttling**
+> Karan Singh, Hemant Kumar — Department of Electronics & Communication Engineering, Delhi Technological University
+
+The application under test is a standard Spring Boot 3.3.4 CRUD microservice backed by PostgreSQL. The scientific contribution of the paper is the **four-tier MTOC optimization framework** and its **controlled empirical evaluation under CPU throttling** (Docker `cgroups`, unrestricted and 0.5 vCPU conditions, N = 15 independent runs per tier per condition) — not the application code itself, which is intentionally simple and representative rather than novel.
+
+## What this repository reproduces
+
+All figures reported in the paper can be reproduced from this repository:
+
+| Paper result | Source in this repo |
+|---|---|
+| Cold-start latency, unrestricted CPU, N=15/tier (Table 1) | `scripts/cold-boot-trial.sh` + `docker/tier{0,1,2,3}/Dockerfile` |
+| Cold-start latency, 0.5 vCPU throttled, N=15/tier (Table 2) | Same script, run with `--cpus="0.5"` |
+| Peak memory (RSS), both CPU conditions (Section on Memory Footprint) | `scripts/cold-boot-trial.sh` (RSS sampling via `docker stats`) |
+| Native-image build time, Tier 2 vs. Tier 3 | `docker build --no-cache` timing on `docker/tier2/Dockerfile`, `docker/tier3/Dockerfile` |
+| Raw per-trial CSV datasets underlying all statistical tests | `results/` (see below) |
+
+## Repository layout
 
 ```
 mtoc-project/
 ├── spring-boot-crud/        Spring Boot 3.3 / Java 21 CRUD microservice
-│                             (Product entity — identical source across
-│                             all 4 tiers; only the build/run strategy differs)
+│                             (identical source across all 4 tiers; only the
+│                             build/run strategy differs between tiers)
 ├── docker/
-│   ├── docker-compose.yml   Local Postgres for dev
-│   ├── tier0/Dockerfile     Standard `java -jar`
-│   ├── tier1/Dockerfile     Spring AOT + AppCDS (dynamic CDS archive)
-│   ├── tier2/Dockerfile     GraalVM static native image
-│   └── tier3/Dockerfile     GraalVM native + PGO (2-pass build)
-├── k8s/
-│   ├── base/                Namespace + Postgres deployment for the cluster
-│   ├── tier0..tier3/        Deployment + Service per tier, identical
-│   │                         resource requests/limits (250m/256Mi ->
-│   │                         1000m/512Mi) so only the runtime strategy varies
-│   └── cpu-boost/           kube-startup-cpu-boost operator notes + CRs (RQ2)
-└── scripts/
-    ├── build-all-tiers.sh          Builds all 4 Docker images
-    ├── pgo-training-workload.sh    Traffic generator used inside Tier 3's build
-    └── cold-boot-trial.sh          RQ1 TTFR/RSS benchmark harness
+│   ├── docker-compose.yml   Local PostgreSQL for development
+│   ├── tier0/Dockerfile     Baseline JIT JVM ("fat JAR")
+│   ├── tier1/Dockerfile     JIT + AppCDS (Application Class Data Sharing)
+│   ├── tier2/Dockerfile     GraalVM static native image (AOT, no PGO)
+│   └── tier3/Dockerfile     GraalVM native image + PGO (two-pass build)
+├── scripts/
+│   ├── build-all-tiers.sh          Builds all 4 Docker images
+│   ├── pgo-training-workload.sh    Traffic generator used to train the Tier 3 PGO profile
+│   └── cold-boot-trial.sh          Cold-start latency (TTFR) and peak-memory (RSS) benchmark harness
+├── results/                 Raw per-trial CSV output for every table in the paper
+└── k8s/                     Exploratory Kubernetes manifests (see note below)
 ```
 
-## Local dev loop (before you touch Kubernetes)
+## Reproducing the paper's measurements
 
 ```bash
-# 1. Start Postgres
+# 1. Build all four tier images
+./scripts/build-all-tiers.sh
+
+# 2. Start PostgreSQL
 docker compose -f docker/docker-compose.yml up -d
 
-# 2. Run the app directly (Tier 0 style, fastest inner loop)
-cd spring-boot-crud
-mvn spring-boot:run
+# 3. Run N=15 cold-start + memory trials per tier, unrestricted CPU
+./scripts/cold-boot-trial.sh tier0 15 results-tier0-normal.csv
+./scripts/cold-boot-trial.sh tier1 15 results-tier1-normal.csv
+./scripts/cold-boot-trial.sh tier2 15 results-tier2-normal.csv
+./scripts/cold-boot-trial.sh tier3 15 results-tier3-normal.csv
 
-# 3. Smoke-test the CRUD API
-curl -X POST localhost:8080/api/v1/products \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Widget","description":"test","price":9.99,"quantity":10}'
-curl localhost:8080/api/v1/products
+# 4. Repeat under 0.5 vCPU throttling
+./scripts/cold-boot-trial.sh tier0 15 results-tier0-throttled.csv --cpus 0.5
+./scripts/cold-boot-trial.sh tier1 15 results-tier1-throttled.csv --cpus 0.5
+./scripts/cold-boot-trial.sh tier2 15 results-tier2-throttled.csv --cpus 0.5
+./scripts/cold-boot-trial.sh tier3 15 results-tier3-throttled.csv --cpus 0.5
 ```
 
-## Building all 4 tiers
+Each output CSV row is `trial,tier,cpu_limit,ttfr_ms,peak_mem_mib,timestamp_utc`. Mean, median, standard deviation, min, and max reported in the paper's tables are computed directly from these columns.
 
-```bash
-./scripts/build-all-tiers.sh
-```
+### Environment used for the reported results
 
-This sandbox environment cannot reach Maven Central / GraalVM's container
-registry, so these builds must be run on your own machine or CI. Notes per
-tier:
+- 12th Gen Intel Core i3-1220P, 16 GB RAM, Windows 11 + WSL2 (Ubuntu) + Docker 29.6.2
+- Host JDK: OpenJDK 21.0.12 LTS (Eclipse Temurin); native-image toolchain: GraalVM for JDK 21 (`ghcr.io/graalvm/native-image-community:21-muslib`)
+- Spring Boot 3.3.4, `spring-boot.aot.enabled=true` for Tiers 2–3
 
-- **Tier 0**: standard multi-stage Maven build. Should just work.
-- **Tier 1**: builds with `-Dspring-boot.aot.enabled=true`, then runs the
-  jar once inside the build stage to generate an AppCDS archive
-  (`-XX:ArchiveClassesAtExit`). If you're on JDK < 19, swap this for the
-  two-step `-Xshare:dump` classic CDS workflow instead.
-- **Tier 2**: uses `ghcr.io/graalvm/native-image-community:21-muslib` for
-  static/musl linking so the runtime image can stay Alpine-based like
-  Tiers 0/1. If reflection errors show up at runtime, wire up
-  `NativeRuntimeHints` (see `spring-boot-crud/.../config/NativeRuntimeHints.java`)
-  via `@ImportRuntimeHints` on `ProductServiceApplication`.
-- **Tier 3**: two native-image passes (instrument → train → optimize).
-  **Replace `scripts/pgo-training-workload.sh` with real traffic that
-  matches your actual Gatling/JMeter/K6 RQ4 scenario** — the quality of
-  the PGO profile directly depends on how representative this training
-  run is. A profile trained on unrepresentative traffic can make Tier 3
-  perform *worse* than Tier 2 on your real benchmark, which is itself a
-  valid (and interesting) finding to report if it happens.
+Absolute latency figures are expected to vary on different hardware; the paper's Threats to Validity section discusses this explicitly. The relative ordering across tiers is expected to be robust to hardware changes.
 
-## Kubernetes setup
+## Known caveats (see paper's Threats to Validity section for full discussion)
 
-```bash
-# Kind, with the feature gate kube-startup-cpu-boost needs (see k8s/cpu-boost/README.md)
-kind create cluster --name mtoc --config k8s/cpu-boost/kind-cluster.yaml
+- **PGO profile representativeness (Tier 3):** the training workload in `pgo-training-workload.sh` exercises the CRUD endpoints synthetically. It is not a replay of real production traffic; a differently-shaped training workload could change Tier 3's measured benefit.
+- **Single-host, single-application evaluation:** all results are from one Spring Boot CRUD service on one machine. See the paper for the corresponding external-validity discussion.
 
-# Load images
-for t in tier0 tier1 tier2 tier3; do
-  kind load docker-image mtoc/product-service:$t --name mtoc
-done
+## Note on the `k8s/` directory
 
-# Enable metrics-server (Kind doesn't ship it by default)
-kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
-# On Kind you'll likely need --kubelet-insecure-tls; patch the Deployment
-# args if `kubectl top` returns no data.
+The `k8s/` folder contains **exploratory Kubernetes manifests and CPU-boost operator notes that were not used to produce any result reported in the paper**. All measurements in the paper use Docker's native `cgroups`-based CPU throttling (`docker run --cpus`) directly, not a Kubernetes cluster, due to the evaluation host's memory and CPU constraints (see Methodology, Section 3.2 of the paper). The Kubernetes tooling here is retained as a starting point for future work extending this study to an orchestrated, multi-tenant environment, and should not be interpreted as part of this paper's evaluation.
 
-# Deploy namespace + Postgres + all 4 tiers
-kubectl apply -f k8s/base/namespace.yaml
-kubectl apply -f k8s/base/postgres.yaml
-kubectl apply -f k8s/tier0/deployment.yaml
-kubectl apply -f k8s/tier1/deployment.yaml
-kubectl apply -f k8s/tier2/deployment.yaml
-kubectl apply -f k8s/tier3/deployment.yaml
+## License
 
-kubectl -n mtoc-bench get pods -w
-```
-
-Then set up `kube-startup-cpu-boost` per `k8s/cpu-boost/README.md` for RQ2.
-
-## Running RQ1 (cold-start / memory)
-
-```bash
-./scripts/cold-boot-trial.sh tier0 50 results-tier0.csv
-./scripts/cold-boot-trial.sh tier1 50 results-tier1.csv
-./scripts/cold-boot-trial.sh tier2 50 results-tier2.csv
-./scripts/cold-boot-trial.sh tier3 50 results-tier3.csv
-```
-
-Each CSV row is `trial,tier,ttfr_ms,rss_mb,timestamp_utc`. Compute
-p50/p90/p99 from the `ttfr_ms` column per tier for your results table.
-
-## Mapping to your 4 research questions
-
-| RQ | What this repo gives you | What you still need to add |
-| --- | --- | --- |
-| RQ1 (cold-start/memory) | `cold-boot-trial.sh`, identical resource limits per tier | PSS across 5 concurrent replicas — extend the script to sum `smaps_rollup` Pss across a ReplicaSet, or use `crictl stats` |
-| RQ2 (CPU boost) | `k8s/cpu-boost/` CRs for all 4 tiers, README on the operator's actual primitives | cgroup throttling metrics collection (`container_cpu_cfs_throttled_seconds_total`) — wire up a Prometheus + kube-state-metrics stack, or scrape cAdvisor directly |
-| RQ3 (Pareto cost efficiency) | Dockerfiles report build time if you `time ./scripts/build-all-tiers.sh` | CI/CD build-node CPU-hours (depends on your CI provider's billing API); cloud TCO model (spreadsheet, not code) |
-| RQ4 (steady-state transition) | Identical app/DB across tiers so load-test results are comparable | Gatling/JMeter/K6 scenario definitions themselves (not included — tell me which tool you want and I'll draft the scenario) |
-
-## Known gaps / things to sanity-check before you trust the numbers
-
-- **Tier 2/3 Hibernate + Postgres JDBC driver reflection**: Spring Boot 3's
-  AOT engine auto-detects most of this, but Hibernate's dynamic proxying
-  and the pgjdbc driver's `SQLData`/reflection-based type handling have
-  historically needed extra `native-image` hints. If Tier 2/3 containers
-  crash-loop with `ClassNotFoundException` or
-  `MissingReflectionRegistrationError`, that's the first place to look —
-  run the app in tracing agent mode (`-agentlib:native-image-agent=config-output-dir=...`)
-  against a real request to auto-generate the missing config.
-- **AppCDS archive staleness (Tier 1)**: `-XX:+AutoCreateSharedArchive` is
-  included as a fallback so the container won't hard-fail if the `.jsa`
-  is incompatible with the runtime JVM build, but a silently-regenerated
-  archive defeats the point of Tier 1 — check container startup logs for
-  `CDS` warnings.
-- **PGO profile representativeness (Tier 3)**: flagged above, worth
-  repeating — this is the single biggest threat to Tier 3's validity.
+MIT — see `LICENSE`.
