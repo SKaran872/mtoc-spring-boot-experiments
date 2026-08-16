@@ -29,3 +29,5 @@ public class NativeRuntimeHints implements RuntimeHintsRegistrar {
                 .registerType(ProductResponse.class, MemberCategory.values());
     }
 }
+
+// MTOC-DOC: AOT and reflection configuration hints registrar
