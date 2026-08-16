@@ -50,3 +50,5 @@ spec:
     fixedDuration:
       unit: Seconds
       value: 10
+
+# MTOC-DOC: CPU Boost policy CRD applying resource scaling settings for Tier 0 deployment
