@@ -99,3 +99,5 @@ public class Product {
         return updatedAt;
     }
 }
+
+// MTOC-DOC: JPA entity representing persistent Product entries in the database
