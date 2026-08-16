@@ -55,3 +55,5 @@ public class ProductService {
         repository.deleteById(id);
     }
 }
+
+// MTOC-DOC: Service layer implementation containing core business logic for Products
