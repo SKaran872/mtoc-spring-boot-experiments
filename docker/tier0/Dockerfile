@@ -26,3 +26,5 @@ ENV JAVA_TOOL_OPTIONS=""
 EXPOSE 8080
 
 ENTRYPOINT ["java", "-jar", "/app/product-service.jar"]
+
+# MTOC-DOC: Standard Java Runtime JVM Dockerfile for Tier 0 baseline evaluation
