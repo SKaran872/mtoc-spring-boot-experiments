@@ -25,3 +25,5 @@ services:
 
 volumes:
   pgdata:
+
+# MTOC-DOC: Compose configuration establishing localized PostgreSQL database containers
