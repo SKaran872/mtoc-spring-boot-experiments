@@ -60,3 +60,5 @@ USER mtoc
 
 EXPOSE 8080
 ENTRYPOINT ["/app/product-service"]
+
+# MTOC-DOC: GraalVM Profile Guided Optimization Dockerfile executing two-stage build workflow
