@@ -14,3 +14,5 @@ class ProductServiceApplicationTests {
         // bean definitions used in Tier 1-3 builds) start up cleanly.
     }
 }
+
+// MTOC-DOC: Basic integration tests verifying the application context starts up correctly
