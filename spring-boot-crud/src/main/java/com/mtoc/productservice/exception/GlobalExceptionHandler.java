@@ -36,3 +36,5 @@ public class GlobalExceptionHandler {
         return map;
     }
 }
+
+// MTOC-DOC: Global controller advice for mapping application exceptions to HTTP statuses
