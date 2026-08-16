@@ -65,3 +65,5 @@ spec:
   ports:
     - port: 5432
       targetPort: 5432
+
+# MTOC-DOC: Deployment and Service configuration establishing dedicated PostgreSQL instances
