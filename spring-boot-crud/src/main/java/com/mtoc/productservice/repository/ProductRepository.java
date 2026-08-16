@@ -7,3 +7,5 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ProductRepository extends JpaRepository<Product, Long> {
 }
+
+// MTOC-DOC: Spring Data JPA Repository for executing Database queries on Product entity
