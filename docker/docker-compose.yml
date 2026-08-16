@@ -1,0 +1,27 @@
+version: "3.9"
+
+# Local dev/benchmark harness. For the actual K8s benchmark runs (RQ1-RQ4),
+# Postgres should run as its own K8s deployment/service so it isn't
+# competing for the same cgroup CPU budget as the app container under test.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mtoc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mtoc
+      POSTGRES_USER: mtoc
+      POSTGRES_PASSWORD: mtoc
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mtoc -d mtoc"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

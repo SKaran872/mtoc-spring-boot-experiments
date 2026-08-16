@@ -1,0 +1,52 @@
+# Variant A: boost held until the Pod becomes Ready (mirrors "boost during
+# JIT/class-loading warmup, then release" — the primary condition for RQ2).
+apiVersion: autoscaling.x-k8s.io/v1alpha1
+kind: StartupCPUBoost
+metadata:
+  name: boost-tier1-ready
+  namespace: mtoc-bench
+spec:
+  selector:
+    matchExpressions:
+      - key: tier
+        operator: In
+        values: ["tier1-shiftleft-appcds"]
+  resourcePolicy:
+    containerPolicies:
+      - containerName: product-service
+        # 250m request -> 2000m effective, via a fixed target.
+        # (percentageIncrease is the alternative: value: 700 ~= 250m*8=2000m)
+        fixedResources:
+          requests: "2"
+          limits: "2"
+  durationPolicy:
+    podCondition:
+      type: Ready
+      status: "True"
+---
+# Variant B: fixed 10s boost window from Pod schedule time, to directly
+# match the "2 vCPU for the first 10 seconds, then scale down" framing
+# from the RQ2 hypothesis. Note the operator measures this window from
+# the Pod's *schedule* time, not from container-process-start, so leave
+# some margin if you need the boost to cover the full JVM boot.
+apiVersion: autoscaling.x-k8s.io/v1alpha1
+kind: StartupCPUBoost
+metadata:
+  name: boost-tier1-fixed10s
+  namespace: mtoc-bench
+spec:
+  selector:
+    matchExpressions:
+      - key: tier
+        operator: In
+        values: ["tier1-shiftleft-appcds"]
+  resourcePolicy:
+    containerPolicies:
+      - containerName: product-service
+        fixedResources:
+          requests: "2"
+          limits: "2"
+  durationPolicy:
+    fixedDuration:
+      unit: Seconds
+      value: 10

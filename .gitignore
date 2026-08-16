@@ -1,0 +1,10 @@
+target/
+*.class
+*.jar
+*.jsa
+*.iprof
+.idea/
+*.iml
+.DS_Store
+results-*.csv
+*.log

@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: product-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/mtoc}
+    username: ${DB_USER:mtoc}
+    password: ${DB_PASSWORD:mtoc}
+    hikari:
+      # Small, fixed pool: keep DB connection setup cost identical across tiers
+      maximum-pool-size: 10
+      minimum-idle: 2
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  # Spring AOT is toggled via -Dspring.aot.enabled=true at build/run time for Tier 1
+  # and is a build-time requirement for Tier 2/3 native-image compilation.
+
+server:
+  port: 8080
+  # Undertow/Tomcat startup tuning kept identical across tiers on purpose
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.mtoc: INFO

@@ -1,0 +1,67 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mtoc-postgres-secret
+  namespace: mtoc-bench
+type: Opaque
+stringData:
+  POSTGRES_DB: mtoc
+  POSTGRES_USER: mtoc
+  POSTGRES_PASSWORD: mtoc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mtoc-postgres
+  namespace: mtoc-bench
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mtoc-postgres
+  template:
+    metadata:
+      labels:
+        app: mtoc-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          envFrom:
+            - secretRef:
+                name: mtoc-postgres-secret
+          # Give Postgres its own generous, fixed resource budget so DB
+          # performance is never the bottleneck/confound in Tier 0-3
+          # startup or throughput measurements.
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "mtoc", "-d", "mtoc"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: pgdata
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: pgdata
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mtoc-postgres
+  namespace: mtoc-bench
+spec:
+  selector:
+    app: mtoc-postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

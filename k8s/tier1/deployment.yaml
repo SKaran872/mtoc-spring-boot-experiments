@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product-service-tier1
+  namespace: mtoc-bench
+  labels:
+    app: product-service
+    tier: tier1-shiftleft-appcds
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: product-service
+      tier: tier1-shiftleft-appcds
+  template:
+    metadata:
+      labels:
+        app: product-service
+        tier: tier1-shiftleft-appcds
+      annotations:
+        # Bump this on every cold-boot trial so K8s recreates the pod
+        # instead of reusing a warm one. Your benchmark harness should
+        # patch this annotation (or delete+recreate the pod) per RQ1 run.
+        mtoc.bench/trial-id: "0"
+    spec:
+      containers:
+        - name: product-service
+          image: mtoc/product-service:tier1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_URL
+              value: "jdbc:postgresql://mtoc-postgres:5432/mtoc"
+            - name: DB_USER
+              value: "mtoc"
+            - name: DB_PASSWORD
+              value: "mtoc"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            initialDelaySeconds: 1
+            periodSeconds: 1
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-service-tier1
+  namespace: mtoc-bench
+  labels:
+    tier: tier1-shiftleft-appcds
+spec:
+  selector:
+    app: product-service
+    tier: tier1-shiftleft-appcds
+  ports:
+    - port: 80
+      targetPort: 8080
+  type: ClusterIP
