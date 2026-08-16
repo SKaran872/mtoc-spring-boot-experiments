@@ -50,3 +50,5 @@ spec:
     fixedDuration:
       unit: Seconds
       value: 10
+
+# MTOC-DOC: PGO native image startup phase CPU configuration policies
