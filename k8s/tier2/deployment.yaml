@@ -72,3 +72,5 @@ spec:
     - port: 80
       targetPort: 8080
   type: ClusterIP
+
+# MTOC-DOC: GraalVM static native executable deployment yaml defining container endpoints
