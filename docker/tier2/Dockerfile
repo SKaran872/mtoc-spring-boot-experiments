@@ -26,3 +26,5 @@ RUN chmod +x /app/product-service && chown -R mtoc:mtoc /app
 USER mtoc
 EXPOSE 8080
 ENTRYPOINT ["/app/product-service"]
+
+# MTOC-DOC: GraalVM Native Image compilation environment using musl-based minimal container
