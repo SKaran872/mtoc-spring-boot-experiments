@@ -5,3 +5,5 @@ public class ProductNotFoundException extends RuntimeException {
         super("Product not found with id: " + id);
     }
 }
+
+// MTOC-DOC: Runtime exception thrown when a requested Product ID does not exist
