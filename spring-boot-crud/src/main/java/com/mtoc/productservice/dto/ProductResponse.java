@@ -54,3 +54,5 @@ public class ProductResponse {
         return updatedAt;
     }
 }
+
+// MTOC-DOC: DTO representing serialized outgoing response for Product data
