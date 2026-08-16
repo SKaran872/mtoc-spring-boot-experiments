@@ -72,3 +72,5 @@ spec:
     - port: 80
       targetPort: 8080
   type: ClusterIP
+
+# MTOC-DOC: Standard JVM Spring boot deployment settings mapping container resources
