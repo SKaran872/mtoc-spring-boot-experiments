@@ -50,3 +50,5 @@ spec:
     fixedDuration:
       unit: Seconds
       value: 10
+
+# MTOC-DOC: Native static images startup CPU boost integration manifest settings
