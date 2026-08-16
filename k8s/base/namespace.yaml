@@ -4,3 +4,5 @@ metadata:
   name: mtoc-bench
   labels:
     purpose: mtoc-startup-benchmark
+
+# MTOC-DOC: Kubernetes manifest establishing the mtoc namespace for performance isolation
