@@ -23,3 +23,5 @@ public class ProductServiceApplication {
         System.out.println("MTOC_STARTUP_MS=" + elapsed);
     }
 }
+
+// MTOC-DOC: MTOC benchmark entry point application starter class
