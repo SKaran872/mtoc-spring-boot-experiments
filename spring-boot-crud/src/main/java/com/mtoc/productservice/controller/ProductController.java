@@ -48,3 +48,5 @@ public class ProductController {
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }
+
+// MTOC-DOC: REST Controller exposing CRUD operations on Product resources
