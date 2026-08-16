@@ -59,3 +59,5 @@ ENTRYPOINT ["java", \
   "-XX:SharedArchiveFile=/app/app-cds.jsa", \
   "-XX:+AutoCreateSharedArchive", \
   "-jar", "/app/product-service.jar"]
+
+# MTOC-DOC: JVM optimization container featuring Spring AOT pre-compilation and AppCDS
