@@ -72,3 +72,5 @@ spec:
     - port: 80
       targetPort: 8080
   type: ClusterIP
+
+# MTOC-DOC: AppCDS and Spring AOT image deployment settings running JVM optimized mode
