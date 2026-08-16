@@ -53,3 +53,5 @@ public class ProductRequest {
         this.quantity = quantity;
     }
 }
+
+// MTOC-DOC: DTO representing incoming request payload for creating/updating a Product
